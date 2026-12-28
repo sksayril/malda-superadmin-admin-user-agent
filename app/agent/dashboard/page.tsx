@@ -10,6 +10,7 @@ import {
   Briefcase,
   Coins,
   Home,
+  IdCard,
   IndianRupee,
   KeyRound,
   Landmark,
@@ -194,6 +195,7 @@ export default function AgentDashboardPage() {
   });
   const [panFile, setPanFile] = useState<File | null>(null);
   const [aadhaarFile, setAadhaarFile] = useState<File | null>(null);
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [fdForm, setFdForm] = useState({ customerId: "", schemeId: "", planName: "Regular FD", depositAmount: 10000, interestRatePercent: 7.5, tenureMonths: 12 });
   const [rdForm, setRdForm] = useState({ customerId: "", schemeId: "", planName: "Standard RD", frequency: "MONTHLY" as "MONTHLY" | "DAILY" | "WEEKLY", monthlyInstallment: 2000, interestRatePercent: 7.5, tenureMonths: 24 });
   const [loanForm, setLoanForm] = useState({ customerId: "", loanType: "Personal", principalAmount: 100000, interestRatePercent: 12, tenureMonths: 12 });
@@ -270,11 +272,16 @@ export default function AgentDashboardPage() {
     }
     setSubmitting(true);
     try {
-      const [panUp, aadhaarUp] = await Promise.all([uploadKycFile(panFile), uploadKycFile(aadhaarFile)]);
+      const [panUp, aadhaarUp, photoUp] = await Promise.all([
+        uploadKycFile(panFile),
+        uploadKycFile(aadhaarFile),
+        profilePhotoFile ? uploadKycFile(profilePhotoFile) : Promise.resolve(null),
+      ]);
       await submitAction(
         "ADD_CUSTOMER",
         {
           ...custForm,
+          profilePhotoS3Key: photoUp?.key || "",
           panS3Key: panUp.key,
           panMimeType: panUp.mimeType,
           panSizeBytes: panUp.sizeBytes,
@@ -299,6 +306,7 @@ export default function AgentDashboardPage() {
           });
           setPanFile(null);
           setAadhaarFile(null);
+          setProfilePhotoFile(null);
         }
       );
     } catch (err) {
@@ -1313,6 +1321,16 @@ export default function AgentDashboardPage() {
                   </p>
                 </div>
               </div>
+              <div className="pt-2 border-t border-slate-100">
+                <Link
+                  href="/agent-id-card"
+                  target="_blank"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white py-2.5 text-xs font-semibold shadow-sm"
+                >
+                  <IdCard className="h-4 w-4" />
+                  Print Official Agent ID Card (Front &amp; Back)
+                </Link>
+              </div>
             </div>
 
             {/* My Levels & All Level Targets */}
@@ -1591,6 +1609,17 @@ export default function AgentDashboardPage() {
                 className="mt-1 w-full text-[11px] text-slate-600"
               />
             </div>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              Customer Profile Picture (Optional)
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setProfilePhotoFile(e.target.files?.[0] || null)}
+              className="w-full text-[11px] text-slate-600"
+            />
           </div>
           <button
             type="submit"

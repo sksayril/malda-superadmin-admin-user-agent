@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
       const aadhaarNumber = String(body.aadhaarNumber || "").replace(/\s+/g, "");
       const panS3Key = String(body.panS3Key || "");
       const aadhaarS3Key = String(body.aadhaarS3Key || "");
+      const profilePhotoS3Key = String(body.profilePhotoS3Key || "");
 
       if (!name || !email || !phone || password.length < 8) {
         return apiError("Name, email, phone and password (min 8 chars) are required", 400);
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
         passwordHash: await hashPassword(password),
         role: "CUSTOMER",
         branchId: agent.branchId,
+        avatarKey: profilePhotoS3Key || undefined,
         status: "PENDING",
         emailVerified: false,
         createdBy: session.userId,
@@ -67,6 +69,7 @@ export async function POST(request: NextRequest) {
         name,
         email,
         phone,
+        avatarS3Key: profilePhotoS3Key || undefined,
         address: String(body.address || "Address"),
         city: String(body.city || "City"),
         state: String(body.state || "State"),

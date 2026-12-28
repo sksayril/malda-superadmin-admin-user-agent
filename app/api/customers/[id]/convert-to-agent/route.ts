@@ -71,6 +71,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       name: customer.name,
       email,
       phone: customer.phone,
+      avatarS3Key: customer.avatarS3Key || undefined,
       levelName,
       commissionRatePercent,
       monthlyMemberTarget: Number(body.monthlyMemberTarget ?? 20),

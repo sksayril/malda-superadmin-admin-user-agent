@@ -78,6 +78,7 @@ export async function POST(request: NextRequest) {
     const aadhaarNumber = String(body.aadhaarNumber || "").replace(/\s+/g, "");
     const panS3Key = String(body.panS3Key || "");
     const aadhaarS3Key = String(body.aadhaarS3Key || "");
+    const profilePhotoS3Key = String(body.profilePhotoS3Key || "");
 
     if (panNumber.length < 5 || aadhaarNumber.length < 8) {
       return apiError("Valid PAN Number and Aadhaar Number are required", 400);
@@ -99,6 +100,7 @@ export async function POST(request: NextRequest) {
       passwordHash,
       role: "CUSTOMER",
       branchId: agent.branchId._id || agent.branchId,
+      avatarKey: profilePhotoS3Key || undefined,
       status: "PENDING",
       emailVerified: false,
       otpCodeHash: hashToken(otp),
@@ -113,6 +115,7 @@ export async function POST(request: NextRequest) {
       name: parsed.name,
       email: parsed.email.toLowerCase(),
       phone: parsed.phone,
+      avatarS3Key: profilePhotoS3Key || undefined,
       address: String(body.address || "Address Pending"),
       city: String(body.city || "City"),
       state: String(body.state || "State"),

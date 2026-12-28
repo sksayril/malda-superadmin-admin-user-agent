@@ -73,6 +73,7 @@ function SignupFormInner() {
 
   const [panFile, setPanFile] = useState<File | null>(null);
   const [aadhaarFile, setAadhaarFile] = useState<File | null>(null);
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
 
   const [plans, setPlans] = useState<PublicPlan[]>([]);
   const [agentInfo, setAgentInfo] = useState<{
@@ -145,9 +146,10 @@ function SignupFormInner() {
 
     setLoading(true);
     try {
-      const [panUpload, aadhaarUpload] = await Promise.all([
+      const [panUpload, aadhaarUpload, photoUpload] = await Promise.all([
         uploadKycFileToS3(panFile),
         uploadKycFileToS3(aadhaarFile),
+        profilePhotoFile ? uploadKycFileToS3(profilePhotoFile) : Promise.resolve(null),
       ]);
 
       const res = await fetch("/api/auth/signup", {
@@ -156,6 +158,7 @@ function SignupFormInner() {
         body: JSON.stringify({
           ...form,
           role: "CUSTOMER",
+          profilePhotoS3Key: photoUpload?.key || "",
           panS3Key: panUpload.key,
           panMimeType: panUpload.mimeType,
           panSizeBytes: panUpload.sizeBytes,
@@ -485,6 +488,20 @@ function SignupFormInner() {
                   />
                 </label>
               </div>
+            </div>
+            <div>
+              <label className="mt-1 flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 py-1.5 text-[11px] text-slate-600 cursor-pointer hover:border-[#2563EB]">
+                <UploadCloud className="h-3.5 w-3.5 text-[#2563EB]" />
+                <span className="truncate">
+                  {profilePhotoFile ? `Profile Photo: ${profilePhotoFile.name}` : "Upload Customer Profile Picture (Optional)"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => setProfilePhotoFile(e.target.files?.[0] || null)}
+                />
+              </label>
             </div>
           </div>
 

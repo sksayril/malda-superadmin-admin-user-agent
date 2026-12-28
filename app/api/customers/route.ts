@@ -94,6 +94,7 @@ export async function POST(request: NextRequest) {
       name: parsed.name,
       email: parsed.email || undefined,
       phone: parsed.phone,
+      avatarS3Key: body.profilePhotoS3Key ? String(body.profilePhotoS3Key) : undefined,
       address: parsed.address,
       city: parsed.city,
       state: parsed.state,

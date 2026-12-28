@@ -253,6 +253,7 @@ export interface IAgent extends Document {
   name: string;
   email: string;
   phone: string;
+  avatarS3Key?: string;
   levelName: "Bronze" | "Silver" | "Gold" | "Platinum";
   commissionRatePercent: number;
   monthlyMemberTarget: number;
@@ -275,6 +276,7 @@ const AgentSchema = new Schema<IAgent>(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, lowercase: true, trim: true },
     phone: { type: String, required: true },
+    avatarS3Key: { type: String },
     levelName: { type: String, enum: ["Bronze", "Silver", "Gold", "Platinum"], default: "Bronze", index: true },
     commissionRatePercent: { type: Number, default: 1.0 },
     monthlyMemberTarget: { type: Number, default: 20 },
@@ -290,6 +292,10 @@ const AgentSchema = new Schema<IAgent>(
 
 AgentSchema.index({ branchId: 1, levelName: 1, status: 1 });
 
+if (mongoose.models.Agent && !mongoose.models.Agent.schema.path("avatarS3Key")) {
+  delete mongoose.models.Agent;
+}
+
 export const Agent: Model<IAgent> = mongoose.models.Agent || mongoose.model<IAgent>("Agent", AgentSchema);
 
 /* ---------------- CUSTOMERS / MEMBERS ---------------- */
@@ -301,6 +307,7 @@ export interface ICustomer extends Document {
   name: string;
   email?: string;
   phone: string;
+  avatarS3Key?: string;
   address: string;
   city: string;
   state: string;
@@ -328,6 +335,7 @@ const CustomerSchema = new Schema<ICustomer>(
     name: { type: String, required: true, trim: true },
     email: { type: String, lowercase: true, trim: true },
     phone: { type: String, required: true, index: true },
+    avatarS3Key: { type: String },
     address: { type: String, required: true },
     city: { type: String, required: true },
     state: { type: String, required: true },
@@ -352,6 +360,10 @@ const CustomerSchema = new Schema<ICustomer>(
 );
 
 CustomerSchema.index({ branchId: 1, status: 1, createdAt: -1 });
+
+if (mongoose.models.Customer && !mongoose.models.Customer.schema.path("avatarS3Key")) {
+  delete mongoose.models.Customer;
+}
 
 export const Customer: Model<ICustomer> =
   mongoose.models.Customer || mongoose.model<ICustomer>("Customer", CustomerSchema);

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Award, Ban, CheckCircle2, Loader2, Plus, UserCheck, Wallet } from "lucide-react";
+import { Award, Ban, CheckCircle2, IdCard, Loader2, Plus, UserCheck, Wallet } from "lucide-react";
 import type { ColumnDef } from "@/components/tables/DataTable";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { DataTable } from "@/components/tables/DataTable";
@@ -202,6 +202,16 @@ export function AgentsModule({ panelType }: { panelType: "SUPER_ADMIN" | "BRANCH
         const isBusy = busyId === row.original._id;
         return (
           <div className="flex items-center gap-1.5">
+            <a
+              href={`/agent-id-card?agentId=${row.original._id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-semibold text-[#2563EB] hover:bg-blue-100"
+              title="Print Agent Identity Card"
+            >
+              <IdCard className="h-3.5 w-3.5" />
+              ID Card
+            </a>
             {row.original.status !== "ACTIVE" && (
               <button
                 type="button"
