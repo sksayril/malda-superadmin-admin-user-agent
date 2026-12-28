@@ -11,6 +11,7 @@ export interface IApproval extends Document {
     | "LOAN_APPROVAL"
     | "FD_APPROVAL"
     | "RD_APPROVAL"
+    | "DAILY_DEPOSIT_APPROVAL"
     | "WALLET_RECHARGE"
     | "WITHDRAWAL_APPROVAL"
     | "TRANSFER_APPROVAL"

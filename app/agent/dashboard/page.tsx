@@ -156,10 +156,25 @@ interface AgentDashData {
     dailyCollectionBonusMinor?: number;
   }>;
   totalCollectionMinor?: number;
+  dailyDeposits?: Array<{
+    _id: string;
+    businessId: string;
+    planName: string;
+    dailyAmountMinor: number;
+    interestRatePercent: number;
+    tenureDays: number;
+    collectedDays: number;
+    totalDepositedMinor: number;
+    maturityAmountMinor: number;
+    nextDueDate?: string;
+    maturityDate?: string;
+    status: string;
+    customerId?: { _id: string; name: string; businessId: string; phone?: string };
+  }>;
 }
 
 type AgentTab = "HOME" | "CUSTOMERS" | "BUSINESS" | "WALLET" | "MORE";
-type BusinessSubTab = "FD" | "RD" | "LOAN" | "DAILY_LOAN";
+type BusinessSubTab = "FD" | "RD" | "DAILY_DEPOSIT" | "LOAN" | "DAILY_LOAN";
 
 export default function AgentDashboardPage() {
   const router = useRouter();
@@ -178,6 +193,7 @@ export default function AgentDashboardPage() {
   const [walletModal, setWalletModal] = useState<"WALLET_TOPUP" | "WALLET_WITHDRAW" | null>(null);
   const [collectLoan, setCollectLoan] = useState<AgentDashData["loans"][number] | null>(null);
   const [collectRd, setCollectRd] = useState<AgentDashData["rds"][number] | null>(null);
+  const [collectDailyDeposit, setCollectDailyDeposit] = useState<NonNullable<AgentDashData["dailyDeposits"]>[number] | null>(null);
   const [collectMode, setCollectMode] = useState<"CASH" | "UPI">("CASH");
 
   const [custForm, setCustForm] = useState({
@@ -205,6 +221,13 @@ export default function AgentDashboardPage() {
     tenureDays: 100,
     dailyEmiAmount: 120,
     interestRatePercent: 12,
+  });
+  const [dailyDepositForm, setDailyDepositForm] = useState({
+    customerId: "",
+    planName: "Daily Savings Deposit",
+    dailyAmount: 100,
+    tenureDays: 180,
+    interestRatePercent: 6.5,
   });
   const [walletAmount, setWalletAmount] = useState(5000);
 
@@ -731,21 +754,150 @@ export default function AgentDashboardPage() {
 
         {activeTab === "BUSINESS" && (
           <div className="space-y-4">
-            <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-slate-200/70 p-1">
-              {(["FD", "RD", "LOAN", "DAILY_LOAN"] as const).map((t) => (
+            <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-200/70 p-1">
+              {(["FD", "RD", "DAILY_DEPOSIT", "LOAN", "DAILY_LOAN"] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setBizTab(t)}
                   className={cn(
-                    "rounded-lg py-2 text-[11px] sm:text-xs font-bold transition",
+                    "rounded-lg py-2 px-1 text-[10px] sm:text-xs font-bold transition truncate",
                     bizTab === t ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-600"
                   )}
                 >
-                  {t === "FD" ? "FD" : t === "RD" ? "RD" : t === "LOAN" ? "Loan" : "Daily Loan"}
+                  {t === "FD"
+                    ? "FD"
+                    : t === "RD"
+                      ? "RD"
+                      : t === "DAILY_DEPOSIT"
+                        ? "Daily Deposit"
+                        : t === "LOAN"
+                          ? "Loan"
+                          : "Daily Loan"}
                 </button>
               ))}
             </div>
+
+            {bizTab === "DAILY_DEPOSIT" && (
+              <div className="space-y-4">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submitAction("CREATE_DAILY_DEPOSIT", dailyDepositForm);
+                  }}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5"
+                >
+                  <h3 className="font-bold text-slate-900">Open Daily Deposit (Collection Fund • Admin Approval)</h3>
+                  <select
+                    required
+                    value={dailyDepositForm.customerId}
+                    onChange={(e) => setDailyDepositForm({ ...dailyDepositForm, customerId: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <option value="">Select Customer *</option>
+                    {customers.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name} ({c.businessId})
+                      </option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Daily Deposit (₹)</label>
+                      <input
+                        type="number"
+                        min={10}
+                        required
+                        value={dailyDepositForm.dailyAmount}
+                        onChange={(e) => setDailyDepositForm({ ...dailyDepositForm, dailyAmount: Number(e.target.value) })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tenure (Days)</label>
+                      <input
+                        type="number"
+                        min={7}
+                        required
+                        value={dailyDepositForm.tenureDays}
+                        onChange={(e) => setDailyDepositForm({ ...dailyDepositForm, tenureDays: Number(e.target.value) })}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Interest (% p.a.)</label>
+                      <input
+                        type="number"
+                        step="0.25"
+                        min={0}
+                        value={dailyDepositForm.interestRatePercent}
+                        onChange={(e) =>
+                          setDailyDepositForm({ ...dailyDepositForm, interestRatePercent: Number(e.target.value) })
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 flex justify-between text-xs font-semibold text-emerald-900">
+                    <span>
+                      Total Deposit ({dailyDepositForm.tenureDays}d × ₹{dailyDepositForm.dailyAmount})
+                    </span>
+                    <span>{formatINR(dailyDepositForm.dailyAmount * dailyDepositForm.tenureDays)}</span>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full rounded-xl bg-[#2563EB] text-white py-2.5 text-sm font-semibold flex justify-center gap-2 disabled:opacity-60"
+                  >
+                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Send Daily Deposit for Admin Approval
+                  </button>
+                </form>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+                  <h4 className="text-xs font-bold text-slate-700 uppercase">Daily Deposit Collection Schedule</h4>
+                  {(data?.dailyDeposits || []).length === 0 ? (
+                    <p className="text-xs text-slate-400 py-4 text-center">No Daily Deposits created yet.</p>
+                  ) : (
+                    (data?.dailyDeposits || []).map((dd) => (
+                      <div
+                        key={dd._id}
+                        className="rounded-xl border border-slate-100 p-3 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {dd.customerId?.name || "Member"} • {dd.businessId}
+                          </p>
+                          <p className="text-slate-600">
+                            Daily: {formatINR(dd.dailyAmountMinor, true)}/day • Collected {dd.collectedDays}/
+                            {dd.tenureDays} days
+                          </p>
+                          <p className="text-emerald-700 font-semibold">
+                            Collection Fund: {formatINR(dd.totalDepositedMinor, true)}
+                            {dd.nextDueDate ? ` • Next Due: ${formatDate(dd.nextDueDate)}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-col items-end gap-1.5">
+                          <StatusBadge status={dd.status} />
+                          {dd.status === "ACTIVE" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCollectMode("CASH");
+                                setCollectDailyDeposit(dd);
+                              }}
+                              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[11px] font-semibold"
+                            >
+                              Collect Daily
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
 
             {bizTab === "FD" && (
               <div className="space-y-4">
@@ -1730,6 +1882,72 @@ export default function AgentDashboardPage() {
         )}
       </Modal>
 
+      {/* Collect Daily Deposit Modal (Cash or UPI -> Collection Fund + Reduces Agent Wallet) */}
+      <Modal
+        open={Boolean(collectDailyDeposit)}
+        onClose={() => setCollectDailyDeposit(null)}
+        title="Collect Daily Deposit"
+        subtitle={
+          collectDailyDeposit
+            ? `${collectDailyDeposit.customerId?.name || "Member"} • ${collectDailyDeposit.businessId}`
+            : undefined
+        }
+      >
+        {collectDailyDeposit && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitAction(
+                "COLLECT_DAILY_DEPOSIT",
+                { dailyDepositId: collectDailyDeposit._id, paymentMode: collectMode },
+                () => setCollectDailyDeposit(null)
+              );
+            }}
+            className="space-y-4"
+          >
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+              <div className="flex justify-between font-bold text-slate-900 text-sm">
+                <span>Daily Deposit Amount:</span>
+                <span>{formatINR(collectDailyDeposit.dailyAmountMinor, true)}</span>
+              </div>
+              <p className="text-slate-500">
+                Credited to Customer&apos;s Collection Fund. Agent Wallet ({formatINR(wallet?.availableBalanceMinor || 0, true)}) will be settled.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Collection Mode</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(["CASH", "UPI"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setCollectMode(mode)}
+                    className={cn(
+                      "rounded-xl border py-2.5 text-xs font-bold transition",
+                      collectMode === mode
+                        ? "border-[#2563EB] bg-blue-50 text-[#2563EB]"
+                        : "border-slate-200 text-slate-700"
+                    )}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 text-sm font-semibold flex justify-center gap-2 disabled:opacity-60"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting ? "Collecting..." : `Collect via ${collectMode}`}
+            </button>
+          </form>
+        )}
+      </Modal>
+
       {/* Collect RD Installment Modal (Cash or UPI -> Reduces Agent Wallet) */}
       <Modal
         open={Boolean(collectRd)}
@@ -1757,6 +1975,72 @@ export default function AgentDashboardPage() {
               <p className="text-slate-500">
                 Your Wallet Balance: {formatINR(wallet?.availableBalanceMinor || 0, true)} (will be reduced by this
                 amount)
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Collection Mode</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(["CASH", "UPI"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setCollectMode(mode)}
+                    className={cn(
+                      "rounded-xl border py-2.5 text-xs font-bold transition",
+                      collectMode === mode
+                        ? "border-[#2563EB] bg-blue-50 text-[#2563EB]"
+                        : "border-slate-200 text-slate-700"
+                    )}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 text-sm font-semibold flex justify-center gap-2 disabled:opacity-60"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting ? "Collecting..." : `Collect via ${collectMode}`}
+            </button>
+          </form>
+        )}
+      </Modal>
+
+      {/* Collect Daily Deposit Modal (Cash or UPI -> Collection Fund + Reduces Agent Wallet) */}
+      <Modal
+        open={Boolean(collectDailyDeposit)}
+        onClose={() => setCollectDailyDeposit(null)}
+        title="Collect Daily Deposit"
+        subtitle={
+          collectDailyDeposit
+            ? `${collectDailyDeposit.customerId?.name || "Member"} • ${collectDailyDeposit.businessId}`
+            : undefined
+        }
+      >
+        {collectDailyDeposit && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitAction(
+                "COLLECT_DAILY_DEPOSIT",
+                { dailyDepositId: collectDailyDeposit._id, paymentMode: collectMode },
+                () => setCollectDailyDeposit(null)
+              );
+            }}
+            className="space-y-4"
+          >
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+              <div className="flex justify-between font-bold text-slate-900 text-sm">
+                <span>Daily Deposit Amount:</span>
+                <span>{formatINR(collectDailyDeposit.dailyAmountMinor, true)}</span>
+              </div>
+              <p className="text-slate-500">
+                Credited to Customer&apos;s Collection Fund. Agent Wallet ({formatINR(wallet?.availableBalanceMinor || 0, true)}) will be settled.
               </p>
             </div>
 

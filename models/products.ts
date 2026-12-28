@@ -303,3 +303,54 @@ const RecurringDepositSchema = new Schema<IRecurringDeposit>(
 
 export const RecurringDeposit: Model<IRecurringDeposit> =
   mongoose.models.RecurringDeposit || mongoose.model<IRecurringDeposit>("RecurringDeposit", RecurringDepositSchema);
+
+export interface IDailyDeposit extends Document {
+  businessId: string;
+  customerId: mongoose.Types.ObjectId;
+  branchId: mongoose.Types.ObjectId;
+  agentId?: mongoose.Types.ObjectId;
+  planName: string;
+  dailyAmountMinor: number;
+  interestRatePercent: number;
+  tenureDays: number;
+  collectedDays: number;
+  totalDepositedMinor: number;
+  maturityAmountMinor: number;
+  nextDueDate: Date;
+  maturityDate: Date;
+  status: "PENDING" | "ACTIVE" | "MATURING" | "CLOSED" | "REJECTED";
+  approvedBy?: mongoose.Types.ObjectId;
+  createdBy?: mongoose.Types.ObjectId;
+  updatedBy?: mongoose.Types.ObjectId;
+}
+
+const DailyDepositSchema = new Schema<IDailyDeposit>(
+  {
+    businessId: { type: String, required: true, unique: true, index: true },
+    customerId: { type: Schema.Types.ObjectId, ref: "Customer", required: true, index: true },
+    branchId: { type: Schema.Types.ObjectId, ref: "Branch", required: true, index: true },
+    agentId: { type: Schema.Types.ObjectId, ref: "Agent", index: true },
+    planName: { type: String, default: "Daily Savings Deposit" },
+    dailyAmountMinor: { type: Number, required: true },
+    interestRatePercent: { type: Number, default: 6.5 },
+    tenureDays: { type: Number, required: true },
+    collectedDays: { type: Number, default: 0 },
+    totalDepositedMinor: { type: Number, default: 0 },
+    maturityAmountMinor: { type: Number, required: true },
+    nextDueDate: { type: Date, default: Date.now },
+    maturityDate: { type: Date, required: true },
+    status: {
+      type: String,
+      enum: ["PENDING", "ACTIVE", "MATURING", "CLOSED", "REJECTED"],
+      default: "PENDING",
+      index: true,
+    },
+    approvedBy: { type: Schema.Types.ObjectId, ref: "User" },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+    updatedBy: { type: Schema.Types.ObjectId, ref: "User" },
+  },
+  { timestamps: true, collection: "dailyDeposits" }
+);
+
+export const DailyDeposit: Model<IDailyDeposit> =
+  mongoose.models.DailyDeposit || mongoose.model<IDailyDeposit>("DailyDeposit", DailyDepositSchema);

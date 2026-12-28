@@ -5,6 +5,7 @@ import {
   Approval,
   Commission,
   Customer,
+  DailyDeposit,
   FdScheme,
   FixedDeposit,
   Loan,
@@ -35,6 +36,7 @@ export async function GET() {
         loans: [],
         fds: [],
         rds: [],
+        dailyDeposits: [],
         fdSchemes: [],
         rdSchemes: [],
         commissions: [],
@@ -48,7 +50,7 @@ export async function GET() {
     const customers = await Customer.find({ agentId: agent._id }).sort({ createdAt: -1 }).lean();
     const customerIds = customers.map((c) => c._id);
 
-    const [wallet, loans, fds, rds, fdSchemes, rdSchemes, commissions, transactions, requests, levels, colAgg] =
+    const [wallet, loans, fds, rds, dailyDeposits, fdSchemes, rdSchemes, commissions, transactions, requests, levels, colAgg] =
       await Promise.all([
         Wallet.findOne({ ownerType: "AGENT", ownerId: agent._id }).lean(),
         Loan.find({ agentId: agent._id }).populate("customerId", "name businessId phone").sort({ createdAt: -1 }).lean(),
@@ -58,6 +60,11 @@ export async function GET() {
           .limit(30)
           .lean(),
         RecurringDeposit.find({ $or: [{ agentId: agent._id }, { customerId: { $in: customerIds } }] })
+          .populate("customerId", "name businessId phone")
+          .sort({ createdAt: -1 })
+          .limit(30)
+          .lean(),
+        DailyDeposit.find({ $or: [{ agentId: agent._id }, { customerId: { $in: customerIds } }] })
           .populate("customerId", "name businessId phone")
           .sort({ createdAt: -1 })
           .limit(30)
@@ -89,6 +96,7 @@ export async function GET() {
       loans,
       fds,
       rds,
+      dailyDeposits,
       fdSchemes,
       rdSchemes,
       commissions,

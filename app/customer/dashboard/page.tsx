@@ -116,6 +116,18 @@ interface CustomerDashData {
     tenureMonths: number;
     frequency: "MONTHLY" | "DAILY" | "WEEKLY";
   }>;
+  dailyDeposits?: Array<{
+    _id: string;
+    businessId: string;
+    planName: string;
+    dailyAmountMinor: number;
+    tenureDays: number;
+    collectedDays: number;
+    totalDepositedMinor: number;
+    maturityAmountMinor: number;
+    nextDueDate?: string;
+    status: string;
+  }>;
   transactions: Array<{
     _id: string;
     businessId: string;
@@ -142,9 +154,11 @@ export default function CustomerDashboardPage() {
   const [addingFund, setAddingFund] = useState(false);
   const [payEmiLoan, setPayEmiLoan] = useState<CustomerDashData["loans"][number] | null>(null);
   const [payRdAccount, setPayRdAccount] = useState<CustomerDashData["rds"][number] | null>(null);
+  const [payDdAccount, setPayDdAccount] = useState<NonNullable<CustomerDashData["dailyDeposits"]>[number] | null>(null);
   const [upiRef, setUpiRef] = useState("");
   const [payingEmi, setPayingEmi] = useState(false);
   const [payingRd, setPayingRd] = useState(false);
+  const [payingDd, setPayingDd] = useState(false);
   const [applyDeposit, setApplyDeposit] = useState<{ type: "FD" | "RD"; schemeId: string } | null>(null);
   const [depositAmount, setDepositAmount] = useState(5000);
   const [applyingDeposit, setApplyingDeposit] = useState(false);
@@ -268,6 +282,30 @@ export default function CustomerDashboardPage() {
       await loadDash();
     } finally {
       setPayingRd(false);
+    }
+  }
+
+  async function handlePayDdUpi(e: React.FormEvent) {
+    e.preventDefault();
+    if (!payDdAccount) return;
+    setPayingDd(true);
+    try {
+      const res = await fetch("/api/customer/pay-daily-deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dailyDepositId: payDdAccount._id, upiReference: upiRef || undefined }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        toast({ title: "Payment failed", description: json.message, type: "error" });
+        return;
+      }
+      toast({ title: "Daily Deposit Credited", description: json.message, type: "success" });
+      setPayDdAccount(null);
+      setUpiRef("");
+      await loadDash();
+    } finally {
+      setPayingDd(false);
     }
   }
 
@@ -748,6 +786,42 @@ export default function CustomerDashboardPage() {
                   </div>
                 </div>
               ))}
+              {(data?.dailyDeposits || []).map((dd) => (
+                <div key={dd._id} className="flex items-center justify-between gap-2 py-2.5 border-b border-slate-100">
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {dd.businessId} ({dd.planName})
+                    </p>
+                    <p className="text-slate-500">
+                      Daily: {formatINR(dd.dailyAmountMinor, true)}/day • Collected {dd.collectedDays}/{dd.tenureDays} days
+                    </p>
+                    <p className="text-emerald-700 font-semibold">
+                      Collection Fund: {formatINR(dd.totalDepositedMinor, true)}
+                      {dd.nextDueDate ? ` • Next Due: ${formatDate(dd.nextDueDate)}` : ""}
+                    </p>
+                    {dd.status === "ACTIVE" && (
+                      <p className="text-[11px] text-amber-700 mt-0.5">
+                        For Cash payment, please pay your Agent.
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <StatusBadge status={dd.status} />
+                    {dd.status === "ACTIVE" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUpiRef("");
+                          setPayDdAccount(dd);
+                        }}
+                        className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        Pay Daily (UPI)
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
 
             {((data?.fdSchemes?.length || 0) > 0 || (data?.rdSchemes?.length || 0) > 0) && (
@@ -1102,6 +1176,58 @@ export default function CustomerDashboardPage() {
             </form>
           );
         })()}
+      </Modal>
+
+      {/* Pay Daily Deposit Modal (UPI Only + Cash Note) */}
+      <Modal
+        open={Boolean(payDdAccount)}
+        onClose={() => setPayDdAccount(null)}
+        title="Pay Daily Deposit (UPI Only)"
+        subtitle={payDdAccount ? `${payDdAccount.businessId} • ${payDdAccount.planName}` : undefined}
+      >
+        {payDdAccount && (
+          <form onSubmit={handlePayDdUpi} className="space-y-4">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs space-y-1">
+              <div className="flex justify-between font-semibold text-slate-700">
+                <span>Payment Mode:</span>
+                <span className="text-emerald-700 font-bold">UPI Only (Online)</span>
+              </div>
+              <div className="flex justify-between text-sm font-bold text-slate-900 pt-1">
+                <span>Daily Deposit Amount:</span>
+                <span>{formatINR(payDdAccount.dailyAmountMinor, true)}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                UPI Transaction / Reference ID (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. UPI-9876543210"
+                value={upiRef}
+                onChange={(e) => setUpiRef(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 font-medium">
+              Note: For Cash payment, please hand over the cash to your Agent. (Online UPI payments go directly to
+              your Collection Fund without deducting your Agent&apos;s wallet.)
+            </div>
+
+            <button
+              type="submit"
+              disabled={payingDd}
+              className="w-full rounded-xl bg-emerald-600 text-white py-2.5 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {payingDd && <Loader2 className="h-4 w-4 animate-spin" />}
+              {payingDd
+                ? "Processing UPI Payment..."
+                : `Deposit ${formatINR(payDdAccount.dailyAmountMinor, true)} via UPI`}
+            </button>
+          </form>
+        )}
       </Modal>
     </div>
   );

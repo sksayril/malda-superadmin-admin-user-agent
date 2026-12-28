@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { Customer, Membership, MembershipPlan } from "@/models";
+import { Account, Customer, Membership, MembershipPlan, Wallet } from "@/models";
 import { requireAuth } from "@/lib/permissions";
 import { apiError, apiSuccess, handleApiError } from "@/lib/api-response";
 import { recordFinancialTransaction } from "@/lib/accounting/ledger";
@@ -55,6 +55,31 @@ export async function POST(request: NextRequest) {
       { _id: customer._id },
       { $set: { membershipStatus: "ACTIVE", membershipFeeMinor: totalFeeMinor } }
     );
+
+    if (entryFeeMinor > 0) {
+      await Promise.all([
+        Account.updateOne(
+          { customerId: customer._id },
+          { $inc: { balanceMinor: entryFeeMinor, availableBalanceMinor: entryFeeMinor } }
+        ),
+        Wallet.findOneAndUpdate(
+          { ownerType: "CUSTOMER", ownerId: customer._id },
+          {
+            $inc: { balanceMinor: entryFeeMinor, availableBalanceMinor: entryFeeMinor },
+            $setOnInsert: {
+              businessId: generateBusinessId("WLT"),
+              ownerType: "CUSTOMER",
+              ownerId: customer._id,
+              ownerName: customer.name,
+              branchId: customer.branchId,
+              pendingBalanceMinor: 0,
+              status: "ACTIVE",
+            },
+          },
+          { upsert: true }
+        ),
+      ]);
+    }
 
     await recordFinancialTransaction({
       type: "DEPOSIT",

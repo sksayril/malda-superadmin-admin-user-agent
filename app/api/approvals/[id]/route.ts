@@ -1,8 +1,10 @@
 import { NextRequest } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import {
+  Account,
   Approval,
   Customer,
+  DailyDeposit,
   FixedDeposit,
   KycDocument,
   Loan,
@@ -16,6 +18,7 @@ import { assertBranchAccess } from "@/lib/branch-access";
 import { apiError, apiSuccess, handleApiError } from "@/lib/api-response";
 import { approvalActionSchema } from "@/lib/validations";
 import { recordFinancialTransaction } from "@/lib/accounting/ledger";
+import { generateBusinessId } from "@/lib/utils";
 import { logAudit } from "@/lib/services/audit";
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -84,6 +87,17 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           { _id: approval.entityId },
           { $set: { status: nextStatus === "APPROVED" ? "ACTIVE" : "REJECTED", approvedBy: session.userId } }
         );
+      } else if (approval.entityType === "DailyDeposit") {
+        await DailyDeposit.updateOne(
+          { _id: approval.entityId },
+          {
+            $set: {
+              status: nextStatus === "APPROVED" ? "ACTIVE" : "REJECTED",
+              approvedBy: session.userId,
+              ...(nextStatus === "APPROVED" ? { nextDueDate: new Date() } : {}),
+            },
+          }
+        );
       } else if (approval.entityType === "Membership") {
         const mem = await Membership.findByIdAndUpdate(
           approval.entityId,
@@ -112,6 +126,42 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
             { customerId: mem.customerId, status: "PENDING" },
             { $set: { status: "APPROVED", verifiedBy: session.userId, verifiedAt: new Date() } }
           );
+          if (mem.entryFeeMinor > 0 && customer) {
+            const creditMinor = mem.entryFeeMinor;
+            const wallet = await Wallet.findOneAndUpdate(
+              { ownerType: "CUSTOMER", ownerId: customer._id },
+              {
+                $inc: { balanceMinor: creditMinor, availableBalanceMinor: creditMinor },
+                $setOnInsert: {
+                  businessId: generateBusinessId("WLT"),
+                  ownerType: "CUSTOMER",
+                  ownerId: customer._id,
+                  ownerName: customer.name,
+                  branchId: customer.branchId,
+                  pendingBalanceMinor: 0,
+                  status: "ACTIVE",
+                },
+              },
+              { upsert: true, new: true }
+            );
+            await Account.updateOne(
+              { customerId: customer._id },
+              { $inc: { balanceMinor: creditMinor, availableBalanceMinor: creditMinor } }
+            );
+            await recordFinancialTransaction({
+              type: "WALLET_RECHARGE",
+              senderName: "Membership Wallet Credit",
+              receiverName: customer.name,
+              amountRupees: creditMinor / 100,
+              branchId: customer.branchId,
+              customerId: customer._id,
+              walletId: wallet._id,
+              description: `Membership wallet balance credit (${mem.businessId})`,
+              createdBy: session.userId,
+              debitAccountCode: "1001",
+              creditAccountCode: "2301",
+            });
+          }
         }
       } else if (approval.entityType === "Customer") {
         const customer = await Customer.findByIdAndUpdate(

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { Account, Agent, Approval, Customer, FdScheme, FixedDeposit, KycDocument, Loan, LoanRepayment, RdScheme, RecurringDeposit, User, Wallet } from "@/models";
+import { Account, Agent, Approval, Customer, DailyDeposit, FdScheme, FixedDeposit, KycDocument, Loan, LoanRepayment, RdScheme, RecurringDeposit, User, Wallet } from "@/models";
 import { hashPassword } from "@/lib/auth";
 import { requireAuth } from "@/lib/permissions";
 import { apiError, apiSuccess, handleApiError } from "@/lib/api-response";
@@ -499,6 +499,130 @@ export async function POST(request: NextRequest) {
       return apiSuccess(
         loan,
         `Collected ₹${amountRupees} (${paymentMode}) for ${loan.businessId}. Wallet reduced by ₹${amountRupees}.`
+      );
+    }
+
+    if (action === "CREATE_DAILY_DEPOSIT") {
+      const customer = await Customer.findById(body.customerId);
+      if (!customer) return apiError("Customer not found", 404);
+
+      const dailyAmount = Math.max(10, Number(body.dailyAmount || 100));
+      const tenureDays = Math.max(7, Math.floor(Number(body.tenureDays || 180)));
+      const interestRatePercent = Math.max(0, Number(body.interestRatePercent ?? 6.5));
+      const planName = String(body.planName || "Daily Savings Deposit").trim();
+
+      const totalPrincipal = dailyAmount * tenureDays;
+      const estInterest = totalPrincipal * (interestRatePercent / 100) * (tenureDays / 365) * 0.5;
+      const maturityRupees = Math.round(totalPrincipal + estInterest);
+      const maturityDate = new Date();
+      maturityDate.setDate(maturityDate.getDate() + tenureDays);
+
+      const count = await DailyDeposit.countDocuments();
+      const dd = await DailyDeposit.create({
+        businessId: generateBusinessId("DDP", 2026001 + count),
+        customerId: customer._id,
+        branchId: agent.branchId,
+        agentId: agent._id,
+        planName,
+        dailyAmountMinor: toMinorUnits(dailyAmount),
+        interestRatePercent,
+        tenureDays,
+        collectedDays: 0,
+        totalDepositedMinor: 0,
+        maturityAmountMinor: toMinorUnits(maturityRupees),
+        nextDueDate: new Date(),
+        maturityDate,
+        status: "PENDING",
+        createdBy: session.userId,
+      });
+
+      await Approval.create({
+        businessId: generateBusinessId("APR"),
+        approvalType: "DAILY_DEPOSIT_APPROVAL",
+        entityType: "DailyDeposit",
+        entityId: dd._id,
+        entityLabel: `Daily Deposit ${dd.businessId} - ${customer.name} (₹${dailyAmount}/day × ${tenureDays}d)`,
+        branchId: agent.branchId,
+        amountMinor: dd.dailyAmountMinor,
+        requestedBy: session.userId,
+        requestedByName: agent.name,
+        remarks: `Daily Deposit ₹${dailyAmount}/day for ${tenureDays} days`,
+        history: [{ action: "SUBMITTED", actorId: session.userId, actorName: agent.name, timestamp: new Date() }],
+      });
+
+      return apiSuccess(dd, "Daily Deposit submitted to Branch Admin for approval", 201);
+    }
+
+    if (action === "COLLECT_DAILY_DEPOSIT") {
+      const dd = await DailyDeposit.findById(body.dailyDepositId);
+      if (!dd) return apiError("Daily Deposit account not found", 404);
+      if (dd.status !== "ACTIVE") {
+        return apiError("Daily Deposit must be APPROVED/ACTIVE by Branch Admin before collecting", 400);
+      }
+
+      const paymentMode = body.paymentMode === "UPI" ? "UPI" : "CASH";
+      const customer = await Customer.findById(dd.customerId);
+      const collectMinor = dd.dailyAmountMinor;
+      const amountRupees = collectMinor / 100;
+
+      const agentWallet = await Wallet.findOne({ ownerType: "AGENT", ownerId: agent._id });
+      if (!agentWallet || agentWallet.availableBalanceMinor < collectMinor) {
+        return apiError(
+          `Insufficient Agent Wallet balance to settle ₹${amountRupees}. Please add funds to your wallet first.`,
+          400
+        );
+      }
+
+      await Promise.all([
+        Wallet.updateOne(
+          { _id: agentWallet._id },
+          { $inc: { balanceMinor: -collectMinor, availableBalanceMinor: -collectMinor } }
+        ),
+        Account.updateOne(
+          { customerId: dd.customerId },
+          { $inc: { balanceMinor: collectMinor, availableBalanceMinor: collectMinor } }
+        ),
+        Wallet.updateOne(
+          { ownerType: "CUSTOMER", ownerId: dd.customerId },
+          { $inc: { balanceMinor: collectMinor, availableBalanceMinor: collectMinor } }
+        ),
+      ]);
+
+      await recordFinancialTransaction({
+        type: "DEPOSIT",
+        senderName: customer?.name || "Member",
+        receiverName: `Daily Collection Fund (${agent.name} • ${paymentMode})`,
+        amountRupees,
+        branchId: dd.branchId,
+        customerId: dd.customerId,
+        agentId: agent._id,
+        walletId: agentWallet._id,
+        description: `Daily Deposit #${dd.collectedDays + 1} (${paymentMode}) for ${dd.businessId}`,
+        createdBy: session.userId,
+        debitAccountCode: "2301",
+        creditAccountCode: "2201",
+      });
+
+      dd.collectedDays += 1;
+      dd.totalDepositedMinor += collectMinor;
+      const nextDue = new Date();
+      nextDue.setDate(nextDue.getDate() + 1);
+      dd.nextDueDate = nextDue;
+      if (dd.collectedDays >= dd.tenureDays) dd.status = "MATURING";
+      await dd.save();
+
+      await creditAgentCommission({
+        agentId: agent._id,
+        branchId: dd.branchId,
+        module: "DAILY_LOAN",
+        baseAmountMinor: collectMinor,
+        referenceLabel: `Daily Deposit ${dd.businessId} (${paymentMode})`,
+        actorId: session.userId,
+      });
+
+      return apiSuccess(
+        dd,
+        `Collected ₹${amountRupees} (${paymentMode}) into Daily Collection Fund for ${dd.businessId}.`
       );
     }
 
