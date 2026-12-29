@@ -9,6 +9,7 @@ import {
   Bell,
   Briefcase,
   Coins,
+  FileSearch,
   Home,
   IdCard,
   IndianRupee,
@@ -28,6 +29,7 @@ import {
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { TransferMoneyModal } from "@/components/modals/TransferMoneyModal";
+import { QueryAccountModule } from "@/components/modules/QueryAccountModule";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   calculateEMI,
@@ -173,7 +175,7 @@ interface AgentDashData {
   }>;
 }
 
-type AgentTab = "HOME" | "CUSTOMERS" | "BUSINESS" | "WALLET" | "MORE";
+type AgentTab = "HOME" | "CUSTOMERS" | "QUERY" | "BUSINESS" | "WALLET" | "MORE";
 type BusinessSubTab = "FD" | "RD" | "DAILY_DEPOSIT" | "LOAN" | "DAILY_LOAN";
 
 export default function AgentDashboardPage() {
@@ -396,6 +398,7 @@ export default function AgentDashboardPage() {
             [
               { key: "HOME", label: "Dashboard" },
               { key: "CUSTOMERS", label: "Customers" },
+              { key: "QUERY", label: "Query Account" },
               { key: "BUSINESS", label: "Open FD / RD / Loan" },
               { key: "WALLET", label: "My Wallet & Txns" },
               { key: "MORE", label: "Levels & Profile" },
@@ -629,6 +632,16 @@ export default function AgentDashboardPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveTab("QUERY")}
+                  className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm hover:border-[#2563EB] flex flex-col items-center gap-2 text-center"
+                >
+                  <span className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <FileSearch className="h-4 w-4" />
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-800">Query Account</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setBizTab("FD");
                     setActiveTab("BUSINESS");
@@ -751,6 +764,8 @@ export default function AgentDashboardPage() {
             </div>
           </div>
         )}
+
+        {activeTab === "QUERY" && <QueryAccountModule />}
 
         {activeTab === "BUSINESS" && (
           <div className="space-y-4">
@@ -879,18 +894,27 @@ export default function AgentDashboardPage() {
                         </div>
                         <div className="flex flex-col items-end gap-1.5">
                           <StatusBadge status={dd.status} />
-                          {dd.status === "ACTIVE" && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCollectMode("CASH");
-                                setCollectDailyDeposit(dd);
-                              }}
-                              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[11px] font-semibold"
+                          <div className="flex items-center gap-1.5">
+                            <Link
+                              href={`/policy?type=DAILY_DEPOSIT&id=${dd._id}`}
+                              target="_blank"
+                              className="rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 text-[11px] font-semibold"
                             >
-                              Collect Daily
-                            </button>
-                          )}
+                              Print Hardcopy
+                            </Link>
+                            {dd.status === "ACTIVE" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCollectMode("CASH");
+                                  setCollectDailyDeposit(dd);
+                                }}
+                                className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[11px] font-semibold"
+                              >
+                                Collect Daily
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ))

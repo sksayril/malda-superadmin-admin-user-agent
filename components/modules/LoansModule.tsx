@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Clock, Landmark, Loader2, Plus, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Landmark, Loader2, Plus, Printer, XCircle } from "lucide-react";
 import type { ColumnDef } from "@/components/tables/DataTable";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { DataTable } from "@/components/tables/DataTable";
@@ -182,6 +182,16 @@ export function LoansModule() {
         const isBusy = busyId === row.original._id;
         return (
           <div className="flex items-center gap-1.5">
+            <a
+              href={`/policy?type=LOAN&id=${row.original._id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+              title="Print Loan Policy"
+            >
+              <Printer className="h-3 w-3" />
+              Policy
+            </a>
             {row.original.status === "PENDING" && (
               <>
                 <button

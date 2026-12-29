@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Clock, Loader2, PiggyBank, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, PiggyBank, Plus, Printer, Trash2 } from "lucide-react";
 import type { ColumnDef } from "@/components/tables/DataTable";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { DataTable } from "@/components/tables/DataTable";
@@ -259,6 +259,16 @@ export function RdModule({ panelType = "BRANCH_ADMIN" }: { panelType?: "SUPER_AD
         const isBusy = busyId === row.original._id;
         return (
           <div className="flex gap-1.5">
+            <a
+              href={`/policy?type=RD&id=${row.original._id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+              title="Print RD Policy"
+            >
+              <Printer className="h-3 w-3" />
+              Policy
+            </a>
             {row.original.status === "PENDING" && (
               <button
                 type="button"

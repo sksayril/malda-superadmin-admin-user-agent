@@ -78,6 +78,8 @@ export interface PassbookData {
     nextDueDate?: string;
     status: string;
   }>;
+  totalSharesCount?: number;
+  totalShareAmountMinor?: number;
   generatedAt: string;
 }
 
@@ -190,6 +192,12 @@ export function PassbookSheet({
               <span className="text-slate-500">KYC / Membership:</span>
               <span className="font-semibold text-slate-900">
                 {customer.kycStatus} / {customer.membershipStatus}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Total Shares Held:</span>
+              <span className="font-bold text-[#2563EB]">
+                {data.totalSharesCount ?? 0} Shares ({formatINR(data.totalShareAmountMinor || 0, true)})
               </span>
             </div>
             <div className="flex justify-between gap-2 pt-1 border-t border-slate-200">

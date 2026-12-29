@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { Account, Customer, FixedDeposit, Loan, Wallet } from "@/models";
+import { Account, Customer, FixedDeposit, Loan, Membership, Wallet } from "@/models";
 import { requireBranchAdmin } from "@/lib/permissions";
 import { resolveBranchFilter, resolveWriteBranchId } from "@/lib/branch-access";
 import { apiSuccess, handleApiError, parsePagination } from "@/lib/api-response";
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       ];
     }
 
-    const [items, total, countsAgg, accounts, loans, fds] = await Promise.all([
+    const [items, total, countsAgg, accounts, loans, fds, sharesAgg] = await Promise.all([
       Customer.find(filter)
         .populate("branchId", "name code")
         .populate("agentId", "name businessId")
@@ -50,17 +50,30 @@ export async function GET(request: NextRequest) {
         { $match: branchScope },
         { $group: { _id: "$customerId", totalFd: { $sum: "$depositAmountMinor" } } },
       ]),
+      Membership.aggregate([
+        { $match: { ...branchScope, status: "ACTIVE" } },
+        {
+          $group: {
+            _id: "$customerId",
+            totalSharesCount: { $sum: "$sharesCount" },
+            totalShareAmountMinor: { $sum: "$shareAmountMinor" },
+          },
+        },
+      ]),
     ]);
 
     const accByCust = Object.fromEntries(accounts.map((a) => [String(a.customerId), a.balanceMinor]));
     const loanByCust = Object.fromEntries(loans.map((l) => [String(l._id), l.totalLoan]));
     const fdByCust = Object.fromEntries(fds.map((f) => [String(f._id), f.totalFd]));
+    const sharesByCust = Object.fromEntries(sharesAgg.map((s) => [String(s._id), s]));
 
     const enriched = items.map((c) => ({
       ...c,
       accountBalanceMinor: accByCust[String(c._id)] || 0,
       loanTotalMinor: loanByCust[String(c._id)] || 0,
       fdTotalMinor: fdByCust[String(c._id)] || 0,
+      totalSharesCount: sharesByCust[String(c._id)]?.totalSharesCount || 0,
+      totalShareAmountMinor: sharesByCust[String(c._id)]?.totalShareAmountMinor || 0,
     }));
 
     const statusCounts = Object.fromEntries(countsAgg.map((c) => [c._id, c.count]));

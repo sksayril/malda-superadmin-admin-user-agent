@@ -5,6 +5,7 @@ import {
   Customer,
   FixedDeposit,
   Loan,
+  Membership,
   RecurringDeposit,
   SystemSetting,
   Transaction,
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
       assertBranchAccess(session, (customer.branchId as { _id?: unknown })?._id || customer.branchId);
     }
 
-    const [globalSetting, account, wallet, txns, loans, fds, rds] = await Promise.all([
+    const [globalSetting, account, wallet, txns, loans, fds, rds, memberships] = await Promise.all([
       SystemSetting.findOne({ scope: "GLOBAL" }).lean(),
       Account.findOne({ customerId: customer._id }).lean(),
       Wallet.findOne({ ownerType: "CUSTOMER", ownerId: customer._id }).lean(),
@@ -57,7 +58,11 @@ export async function GET(request: NextRequest) {
       Loan.find({ customerId: customer._id }).sort({ createdAt: -1 }).lean(),
       FixedDeposit.find({ customerId: customer._id }).sort({ createdAt: -1 }).lean(),
       RecurringDeposit.find({ customerId: customer._id }).sort({ createdAt: -1 }).lean(),
+      Membership.find({ customerId: customer._id, status: "ACTIVE" }).lean(),
     ]);
+
+    const totalSharesCount = memberships.reduce((s, m) => s + (m.sharesCount || 0), 0);
+    const totalShareAmountMinor = memberships.reduce((s, m) => s + (m.shareAmountMinor || 0), 0);
 
     const organizationName = globalSetting?.organizationName?.trim() || "Jana Kalyan Samiti";
 
@@ -107,6 +112,8 @@ export async function GET(request: NextRequest) {
       loans,
       fds,
       rds,
+      totalSharesCount,
+      totalShareAmountMinor,
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {

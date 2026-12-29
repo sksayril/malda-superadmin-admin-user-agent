@@ -77,6 +77,74 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
             },
           }
         );
+      } else if (approval.approvalType === "MATURITY_APPROVAL") {
+        if (nextStatus === "APPROVED") {
+          const deposit =
+            approval.entityType === "FixedDeposit"
+              ? await FixedDeposit.findByIdAndUpdate(
+                  approval.entityId,
+                  { $set: { status: "CLOSED", updatedBy: session.userId } },
+                  { new: true }
+                )
+              : approval.entityType === "RecurringDeposit"
+                ? await RecurringDeposit.findByIdAndUpdate(
+                    approval.entityId,
+                    { $set: { status: "CLOSED", updatedBy: session.userId } },
+                    { new: true }
+                  )
+                : await DailyDeposit.findByIdAndUpdate(
+                    approval.entityId,
+                    { $set: { status: "CLOSED", updatedBy: session.userId } },
+                    { new: true }
+                  );
+          if (deposit) {
+            const payoutMinor = approval.amountMinor || deposit.maturityAmountMinor || 0;
+            const customer = await Customer.findById(deposit.customerId);
+            if (payoutMinor > 0 && customer) {
+              const wallet = await Wallet.findOneAndUpdate(
+                { ownerType: "CUSTOMER", ownerId: customer._id },
+                {
+                  $inc: { balanceMinor: payoutMinor, availableBalanceMinor: payoutMinor },
+                  $setOnInsert: {
+                    businessId: generateBusinessId("WLT"),
+                    ownerType: "CUSTOMER",
+                    ownerId: customer._id,
+                    ownerName: customer.name,
+                    branchId: customer.branchId,
+                    pendingBalanceMinor: 0,
+                    status: "ACTIVE",
+                  },
+                },
+                { upsert: true, new: true }
+              );
+              await Account.updateOne(
+                { customerId: customer._id },
+                { $inc: { balanceMinor: payoutMinor, availableBalanceMinor: payoutMinor } }
+              );
+              await recordFinancialTransaction({
+                type: "DEPOSIT",
+                senderName: "Maturity Settlement Desk",
+                receiverName: customer.name,
+                amountRupees: payoutMinor / 100,
+                branchId: customer.branchId,
+                customerId: customer._id,
+                walletId: wallet._id,
+                description: `Approved maturity payout (${deposit.businessId}) credited to wallet`,
+                createdBy: session.userId,
+                debitAccountCode: "2101",
+                creditAccountCode: "2301",
+              });
+            }
+          }
+        } else {
+          if (approval.entityType === "FixedDeposit") {
+            await FixedDeposit.updateOne({ _id: approval.entityId }, { $set: { status: "ACTIVE" } });
+          } else if (approval.entityType === "RecurringDeposit") {
+            await RecurringDeposit.updateOne({ _id: approval.entityId }, { $set: { status: "ACTIVE" } });
+          } else {
+            await DailyDeposit.updateOne({ _id: approval.entityId }, { $set: { status: "ACTIVE" } });
+          }
+        }
       } else if (approval.entityType === "FixedDeposit") {
         await FixedDeposit.updateOne(
           { _id: approval.entityId },

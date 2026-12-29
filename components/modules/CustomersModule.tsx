@@ -28,6 +28,8 @@ interface CustomerRow {
   accountBalanceMinor: number;
   loanTotalMinor: number;
   fdTotalMinor: number;
+  totalSharesCount?: number;
+  totalShareAmountMinor?: number;
   branchId?: { _id: string; name: string; code: string };
   agentId?: { _id: string; name: string; businessId: string };
 }
@@ -220,7 +222,12 @@ export function CustomersModule({ panelType }: { panelType: "SUPER_ADMIN" | "BRA
       cell: ({ row }) => (
         <div>
           <p className="font-semibold text-slate-900">{row.original.name}</p>
-          <p className="text-[11px] text-slate-400">{row.original.businessId}</p>
+          <p className="text-[11px] text-slate-400">
+            {row.original.businessId} •{" "}
+            <span className="font-semibold text-[#2563EB]">
+              {row.original.totalSharesCount || 0} Shares ({formatINR(row.original.totalShareAmountMinor || 0, true)})
+            </span>
+          </p>
         </div>
       ),
     },
